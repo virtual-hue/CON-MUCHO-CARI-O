@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Una Sorpresa Para Ti</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Montserrat:wght@300;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Three.js Libraries -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Montserrat', sans-serif; }
+        #canvas-container { width: 100vw; height: 100vh; position: absolute; top: 0; left: 0; z-index: 1; }
+        
+        #ui-layer {
+            position: absolute;
+            z-index: 10;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 20px;
+            transition: all 1s ease;
+        }
+
+        .title-font { font-family: 'Great Vibes', cursive; }
+        
+        .fade-in { animation: fadeIn 2s ease-out forwards; opacity: 0; }
+        @keyframes fadeIn { to { opacity: 1; } }
+
+        .pulse-text { animation: pulse 2s infinite ease-in-out; }
+        @keyframes pulse { 0%, 100% { opacity: 0.7; } 50% { opacity: 1; transform: scale(1.05); } }
+
+        /* Cursor pointer for interactive 3D elements */
+        .cursor-pointer-3d { cursor: pointer; }
+        
+        /* Instrucción flotante */
+        #instruction {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.6);
+            padding: 15px 30px;
+            border-radius: 50px;
+            border: 1px solid rgba(255,255,255,0.2);
+            backdrop-filter: blur(5px);
+            pointer-events: none;
+            transition: opacity 0.5s;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <div id="ui-layer">
+        <!-- Encabezado Inicial -->
+        <div id="main-header" class="text-center mt-8 fade-in transition-all duration-1000">
+            <h1 class="text-5xl md:text-7xl text-red-500 title-font drop-shadow-[0_0_15px_rgba(255,0,0,0.8)]">Con cariño para ti</h1>
+            <p class="text-white/80 text-lg tracking-widest font-light mt-2">Hay un regalo esperando por ti...</p>
+        </div>
+
+        <!-- Instrucción Central -->
+        <div id="instruction" class="text-white text-center fade-in delay-1000">
+            <p class="text-sm md:text-base">Busca el regalo bajo el árbol y tócalo 🎁</p>
+        </div>
+
+        <!-- Dedicatoria Final (Oculta al inicio) -->
+        <div id="final-message" class="absolute inset-0 flex flex-col items-center justify-center bg-black/60 backdrop-blur-md opacity-0 pointer-events-none transition-opacity duration-2000" style="z-index: 20;">
+            <h2 class="text-5xl md:text-7xl text-pink-400 title-font drop-shadow-[0_0_20px_rgba(255,105,180,0.8)] mb-4 text-center">Te quiero apesar como eres </h2>
+            
+            <div class="text-white text-base md:text-lg max-w-xl text-center leading-relaxed px-6 font-light drop-shadow-md">
+                <p>Quiero empezar disculpándome por no haber podido estar contigo en ese momento especial. Mi ausencia no fue intencional y me duele saber que te sentiste sola.</p>
+                <p class="mt-4">Quería que fuera una sorpresa, pero no se pudo 😔. Sé que estamos lejos, pero la distancia no cambia lo que siento por ti ❤</p>
+                <p class="mt-4 font-medium text-pink-200">No pudimos estar juntos en ese momento, pero quería enviarte un pequeño detalle para recordarte que te tengo en mis pensamientos 💕</p>
+            </div>
+
+            <button onclick="resetGift()" class="mt-8 px-6 py-2 border border-white/30 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-all pointer-events-auto text-sm">
+                Volver a ver
+            </button>
+        </div>
+
+        <!-- Pie de página -->
+        <div class="text-center mb-4 opacity-50 text-xs text-white">
+            <p>Gira la pantalla para explorar el paisaje</p>
+        </div>
+    </div>
+
+    <script>
+        // --- VARIABLES GLOBALES ---
+        let scene, camera, renderer, controls;
+        let giftBox, giftLid;
+        let snowSystem, firefliesSystem;
+        let fireworks = [];
+        let raycaster, mouse;
+        let isGiftOpened = false;
+        let tulips = [];
+
+        function init() {
+            // 1. Setup Básico
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x050510, 0.015); // Niebla azulada oscura
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 12, 35);
+            camera.lookAt(0, 5, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.shadowMap.enabled = true; // Sombras activadas para realismo
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            // 2. Controles
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2 - 0.05; 
+            controls.minDistance = 10;
+            controls.maxDistance = 60;
+
+            // 3. Luces e Iluminación (Más dramática)
+            const ambientLight = new THREE.AmbientLight(0x404060, 0.3); // Luz ambiental azulada
+            scene.add(ambientLight);
+
+            const moonLight = new THREE.DirectionalLight(0xaaccff, 0.5);
+            moonLight.position.set(-20, 50, -20);
+            moonLight.castShadow = true;
+            moonLight.shadow.mapSize.width = 2048;
+            moonLight.shadow.mapSize.height = 2048;
+            scene.add(moonLight);
+
+            // Luz cálida del árbol
+            const treeLight = new THREE.PointLight(0xffaa00, 1, 30);
+            treeLight.position.set(0, 10, 0);
+            treeLight.castShadow = true;
+            scene.add(treeLight);
+
+            // 4. Objetos de la Escena
+            createEnvironment();
+            createChristmasTree();
+            createTulipGarden();
+            createSnow();
+            createFireflies();
+            createGift(); // El objeto interactivo
+
+            // 5. Interacción (Raycaster)
+            raycaster = new THREE.Raycaster();
+            mouse = new THREE.Vector2();
+            
+            // Listeners
+            window.addEventListener('resize', onWindowResize);
+            window.addEventListener('pointerdown', onDocumentMouseDown);
+            
+            animate();
+        }
+
+        // --- ENTORNO ---
+        function createEnvironment() {
+            // Fondo Estrellado
+            const starsGeo = new THREE.BufferGeometry();
+            const starsCount = 3000;
+            const posArray = new Float32Array(starsCount * 3);
+            for(let i=0; i<starsCount*3; i++) posArray[i] = (Math.random()-0.5)*300;
+            starsGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            const starsMat = new THREE.PointsMaterial({size: 0.2, color: 0xffffff, transparent: true, opacity: 0.8});
+            scene.add(new THREE.Points(starsGeo, starsMat));
+
+            // Suelo Nevado (Círculo grande)
+            const groundGeo = new THREE.CircleGeometry(60, 64);
+            const groundMat = new THREE.MeshStandardMaterial({ 
+                color: 0xffffff, 
+                roughness: 1,
+                metalness: 0.0
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+        }
+
+        // --- ÁRBOL DE NAVIDAD DETALLADO ---
+        function createChristmasTree() {
+            const treeGroup = new THREE.Group();
+
+            const levels = [
+                { y: 3, r: 7, h: 7 },
+                { y: 6, r: 5.5, h: 6 },
+                { y: 9, r: 4, h: 5 },
+                { y: 11.5, r: 2.5, h: 4 }
+            ];
+
+            const leafMat = new THREE.MeshStandardMaterial({ color: 0x0a4a0a, roughness: 0.8 });
+
+            levels.forEach(level => {
+                const cone = new THREE.Mesh(new THREE.ConeGeometry(level.r, level.h, 16), leafMat);
+                cone.position.y = level.y;
+                cone.castShadow = true;
+                treeGroup.add(cone);
+            });
+
+            // Tronco
+            const trunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.5, 1.8, 4, 8),
+                new THREE.MeshStandardMaterial({ color: 0x3d2817 })
+            );
+            trunk.position.y = 2;
+            treeGroup.add(trunk);
+
+            // Estrella Brillante
+            const starGeo = new THREE.OctahedronGeometry(1.2, 0);
+            const starMat = new THREE.MeshBasicMaterial({ color: 0xffd700 });
+            const star = new THREE.Mesh(starGeo, starMat);
+            star.position.y = 14;
+            
+            // Halo de la estrella
+            const starHalo = new THREE.Mesh(
+                new THREE.SphereGeometry(1.5, 16, 16),
+                new THREE.MeshBasicMaterial({ color: 0xffd700, transparent: true, opacity: 0.2 })
+            );
+            star.add(starHalo);
+            treeGroup.add(star);
+
+            // Luces del árbol
+            const bulbGeo = new THREE.SphereGeometry(0.25, 8, 8);
+            const colors = [0xff0000, 0x00ff00, 0xffff00, 0x0000ff];
+            
+            for(let i=0; i<40; i++) {
+                const color = colors[Math.floor(Math.random()*colors.length)];
+                const mat = new THREE.MeshBasicMaterial({ color: color });
+                const bulb = new THREE.Mesh(bulbGeo, mat);
+                
+                // Espiral alrededor del árbol
+                const angle = i * 0.5;
+                const height = 3 + (i / 40) * 10;
+                const radius = 6 - (height * 0.45);
+                
+                bulb.position.set(Math.cos(angle)*radius, height, Math.sin(angle)*radius);
+                
+                // Animación simple de parpadeo (usando userData para guardar fase)
+                bulb.userData = { phase: Math.random() * Math.PI * 2, speed: 0.05 + Math.random()*0.05 };
+                
+                treeGroup.add(bulb);
+            }
+
+            scene.add(treeGroup);
+            
+            // Referencia para animación de luces
+            treeGroup.userData.isTree = true;
+        }
+
+        // --- CAJA DE REGALO (INTERACTIVA) ---
+        function createGift() {
+            giftBox = new THREE.Group();
+            
+            // Base de la caja
+            const boxGeo = new THREE.BoxGeometry(4, 3, 4);
+            const boxMat = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.3 });
+            const box = new THREE.Mesh(boxGeo, boxMat);
+            box.position.y = 1.5;
+            box.castShadow = true;
+            box.receiveShadow = true;
+            giftBox.add(box);
+
+            // Tapa de la caja
+            const lidGeo = new THREE.BoxGeometry(4.2, 0.5, 4.2);
+            const lidMat = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.3 });
+            giftLid = new THREE.Mesh(lidGeo, lidMat);
+            giftLid.position.y = 3.25; // Justo encima
+            giftLid.castShadow = true;
+            giftBox.add(giftLid);
+
+            // Listón (Ribbon) - Cruzado
+            const ribbonMat = new THREE.MeshStandardMaterial({ color: 0xffd700, metalness: 0.4, roughness: 0.2 });
+            
+            const r1 = new THREE.Mesh(new THREE.BoxGeometry(4.1, 3.1, 0.5), ribbonMat);
+            r1.position.y = 1.5;
+            giftBox.add(r1);
+            
+            const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.1, 4.1), ribbonMat);
+            r2.position.y = 1.5;
+            giftBox.add(r2);
+
+            // Moño arriba
+            const bowGeo = new THREE.TorusKnotGeometry(0.6, 0.15, 64, 8);
+            const bow = new THREE.Mesh(bowGeo, ribbonMat);
+            bow.position.y = 0.5;
+            bow.rotation.x = Math.PI / 2;
+            giftLid.add(bow); // Añadir a la tapa para que se mueva con ella
+
+            // Posicionar bajo el árbol pero un poco al frente
+            giftBox.position.set(0, 0, 7);
+            giftBox.rotation.y = Math.PI / 8;
+            
+            // Marcar como interactuable
+            giftBox.children.forEach(c => c.userData.isGift = true);
+            giftLid.userData.isGift = true;
+            
+            scene.add(giftBox);
+        }
+
+        // --- TULIPANES ---
+        function createTulipGarden() {
+            const colors = [0xff0066, 0xffcc00, 0xff3333, 0xff99cc];
+            
+            for(let i=0; i<60; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const r = 9 + Math.random() * 15; // Radio entre 9 y 24
+                const x = Math.cos(angle) * r;
+                const z = Math.sin(angle) * r;
+
+                // Evitar poner tulipanes dentro del regalo
+                if (Math.abs(x) < 3 && Math.abs(z - 7) < 3) continue;
+
+                const color = colors[Math.floor(Math.random() * colors.length)];
+                
+                const group = new THREE.Group();
+                
+                // Tallo
+                const stem = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.05, 0.05, 1.5, 4),
+                    new THREE.MeshStandardMaterial({ color: 0x228b22 })
+                );
+                stem.position.y = 0.75;
+                
+                // Flor
+                const flower = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.3, 7, 7, 0, Math.PI*2, 0, Math.PI/1.5),
+                    new THREE.MeshStandardMaterial({ color: color, side: THREE.DoubleSide })
+                );
+                flower.position.y = 1.6;
+                flower.rotation.x = Math.PI;
+
+                group.add(stem);
+                group.add(flower);
+                
+                group.position.set(x, 0, z);
+                
+                // Datos para animación de viento
+                group.userData = { 
+                    initialRotX: (Math.random()-0.5)*0.1, 
+                    initialRotZ: (Math.random()-0.5)*0.1,
+                    phase: Math.random() * Math.PI 
+                };
+                
+                tulips.push(group);
+                scene.add(group);
+            }
+        }
+
+        // --- SISTEMAS DE PARTÍCULAS ---
+        function createSnow() {
+            const geo = new THREE.BufferGeometry();
+            const count = 1500;
+            const pos = new Float32Array(count*3);
+            const vel = [];
+            
+            for(let i=0; i<count; i++) {
+                pos[i*3] = (Math.random()-0.5)*80;
+                pos[i*3+1] = Math.random()*50;
+                pos[i*3+2] = (Math.random()-0.5)*80;
+                vel.push(0.05 + Math.random()*0.1);
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.MeshBasicMaterial({color: 0xffffff, transparent: true, opacity: 0.6, size: 0.15});
+            snowSystem = new THREE.Points(geo, mat);
+            snowSystem.userData = { vel: vel };
+            scene.add(snowSystem);
+        }
+
+        function createFireflies() {
+            const geo = new THREE.BufferGeometry();
+            const count = 100;
+            const pos = new Float32Array(count*3);
+            
+            for(let i=0; i<count; i++) {
+                const r = Math.random() * 25;
+                const theta = Math.random() * Math.PI * 2;
+                pos[i*3] = Math.cos(theta) * r;     // x
+                pos[i*3+1] = 0.5 + Math.random()*3; // y (bajitas)
+                pos[i*3+2] = Math.sin(theta) * r;   // z
+            }
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({color: 0xffd700, size: 0.15, transparent: true, opacity: 0.8});
+            firefliesSystem = new THREE.Points(geo, mat);
+            // Guardar posiciones originales para oscilar
+            firefliesSystem.userData = { originalPos: pos.slice(), time: 0 };
+            scene.add(firefliesSystem);
+        }
+
+        // --- LÓGICA DE FUEGOS ARTIFICIALES ---
+        function launchFirework(x, y, z, color) {
+            const particleCount = 100;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const velocities = [];
+
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = x;
+                positions[i * 3 + 1] = y;
+                positions[i * 3 + 2] = z;
+                
+                // Explosión esférica
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.acos((Math.random() * 2) - 1);
+                const speed = 0.2 + Math.random() * 0.3;
+                
+                velocities.push({
+                    x: speed * Math.sin(phi) * Math.cos(theta),
+                    y: speed * Math.sin(phi) * Math.sin(theta),
+                    z: speed * Math.cos(phi)
+                });
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const material = new THREE.PointsMaterial({ size: 0.4, color: color, transparent: true });
+            
+            const firework = new THREE.Points(geometry, material);
+            firework.userData = { velocities: velocities, life: 1.0 };
+            scene.add(firework);
+            fireworks.push(firework);
+        }
+
+        // --- INTERACCIÓN ---
+        function onDocumentMouseDown(event) {
+            if (isGiftOpened) return; // Ya se abrió
+
+            // Calcular posición del mouse normalizada
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+
+            // Intersectar con la caja de regalo
+            const intersects = raycaster.intersectObjects(giftBox.children);
+
+            if (intersects.length > 0) {
+                openGift();
+            }
+        }
+
+        function openGift() {
+            isGiftOpened = true;
+            
+            // 1. Ocultar instrucciones
+            document.getElementById('instruction').style.opacity = '0';
+            document.getElementById('main-header').style.opacity = '0';
+
+            // 2. Animar Tapa
+            // Una animación simple usando frame request dentro del loop animate
+            // pero para ser rápido, lanzamos una velocidad inicial a la tapa
+            giftLid.userData.velocity = { y: 0.5, z: -0.2, rot: 0.1 };
+
+            // 3. Lanzar Fuegos Artificiales
+            setTimeout(() => launchFirework(0, 15, 0, 0xff0000), 500);
+            setTimeout(() => launchFirework(-10, 20, -5, 0x00ff00), 1000);
+            setTimeout(() => launchFirework(10, 18, -5, 0xffff00), 1500);
+            setTimeout(() => launchFirework(0, 25, 5, 0xff00ff), 2000);
+
+            // 4. Mostrar Mensaje Final
+            setTimeout(() => {
+                const finalMsg = document.getElementById('final-message');
+                finalMsg.style.pointerEvents = 'auto';
+                finalMsg.style.opacity = '1';
+                
+                // Zoom suave de cámara hacia el árbol
+                // (Se manejará en animate)
+            }, 1500);
+        }
+
+        function resetGift() {
+            // Recargar la página para vivir la experiencia de nuevo
+            location.reload();
+        }
+
+        // --- LOOP PRINCIPAL ---
+        function animate() {
+            requestAnimationFrame(animate);
+            const time = Date.now() * 0.001;
+            
+            controls.update();
+
+            // 1. Animar Nieve
+            const snPos = snowSystem.geometry.attributes.position.array;
+            const snVel = snowSystem.userData.vel;
+            for(let i=0; i<snVel.length; i++) {
+                snPos[i*3+1] -= snVel[i];
+                if(snPos[i*3+1] < 0) snPos[i*3+1] = 50;
+            }
+            snowSystem.geometry.attributes.position.needsUpdate = true;
+
+            // 2. Animar Tulipanes (Viento suave)
+            tulips.forEach(t => {
+                t.rotation.z = t.userData.initialRotZ + Math.sin(time + t.userData.phase) * 0.05;
+            });
+
+            // 3. Animar Lucérnagas
+            const ffPos = firefliesSystem.geometry.attributes.position.array;
+            const ffOrig = firefliesSystem.userData.originalPos;
+            for(let i=0; i<ffPos.length/3; i++) {
+                ffPos[i*3] = ffOrig[i*3] + Math.sin(time * 0.5 + i) * 1;
+                ffPos[i*3+1] = ffOrig[i*3+1] + Math.cos(time * 0.3 + i) * 0.5;
+            }
+            firefliesSystem.geometry.attributes.position.needsUpdate = true;
+
+            // 4. Animar Tapa del Regalo (si fue abierto)
+            if(isGiftOpened && giftLid.position.y < 100) {
+                giftLid.position.y += giftLid.userData.velocity.y;
+                giftLid.position.z += giftLid.userData.velocity.z;
+                giftLid.rotation.x -= giftLid.userData.velocity.rot;
+                // Efecto de cámara alejándose un poco y subiendo
+                controls.autoRotate = true;
+                controls.autoRotateSpeed = 2.0;
+            }
+
+            // 5. Animar Fuegos Artificiales
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                const fw = fireworks[i];
+                fw.userData.life -= 0.02;
+                fw.material.opacity = fw.userData.life;
+                
+                const positions = fw.geometry.attributes.position.array;
+                const vels = fw.userData.velocities;
+                
+                for(let j=0; j<vels.length; j++) {
+                    positions[j*3] += vels[j].x;
+                    positions[j*3+1] += vels[j].y;
+                    positions[j*3+2] += vels[j].z;
+                    
+                    vels[j].y -= 0.01; // Gravedad
+                }
+                fw.geometry.attributes.position.needsUpdate = true;
+
+                if(fw.userData.life <= 0) {
+                    scene.remove(fw);
+                    fireworks.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+</html>

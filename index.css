@@ -1,0 +1,137 @@
+/* Importar la fuente futurista */
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap');
+
+/* Estilos generales y el fondo */
+body {
+    font-family: 'Share Tech Mono', monospace;
+    background-image: url('image_4a7b7a.jpg');
+    /* <-- USA TU IMAGEN DE FONDO AQUÍ */
+    background-size: cover;
+    background-position: center;
+    background-attachment: fixed;
+    color: #00f0ff;
+    /* Un color cian "tech" */
+    margin: 0;
+    padding: 20px;
+}
+
+.app-container {
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+/* Estilo del Título */
+header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px;
+    background-color: rgba(0, 0, 0, 0.5);
+    border-bottom: 2px solid #00f0ff;
+    margin-bottom: 20px;
+}
+
+.title-text {
+    font-size: 1.5em;
+    text-shadow: 0 0 5px #00f0ff;
+}
+
+.settings-icon {
+    font-size: 1.5em;
+    cursor: pointer;
+    transition: transform 0.3s ease;
+}
+
+.settings-icon:hover {
+    transform: rotate(90deg);
+}
+
+/* Panel de Vidrio Semitransparente (para el input) */
+#problem-input {
+    width: 100%;
+    height: 150px;
+    box-sizing: border-box;
+    /* Para que el padding no afecte el ancho */
+    background-color: rgba(0, 240, 255, 0.05);
+    /* Color de vidrio muy sutil */
+    backdrop-filter: blur(10px);
+    /* El efecto "frosted glass" */
+    border: 2px solid rgba(0, 240, 255, 0.3);
+    border-radius: 10px;
+    color: #ffffff;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.1em;
+    padding: 15px;
+    resize: vertical;
+}
+
+#problem-input::placeholder {
+    color: rgba(255, 255, 255, 0.4);
+}
+
+/* Botón "CALCULAR" (Hexagonal) */
+#calc-button {
+    display: block;
+    margin: 25px auto;
+    /* Centrar el botón */
+    width: 200px;
+    height: 60px;
+    background-color: #E63946;
+    /* Un rojo que contrasta (como en tu fondo) */
+    border: none;
+    color: white;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 1.2em;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+
+    /* La magia para hacerlo hexagonal */
+    clip-path: polygon(25% 0%, 75% 0%, 100% 50%, 75% 100%, 25% 100%, 0% 50%);
+}
+
+#calc-button:hover {
+    background-color: #f1faee;
+    color: #E63946;
+    text-shadow: 0 0 10px #E63946;
+}
+
+/* Paneles de Resultado */
+.results-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    /* Dos columnas de igual tamaño */
+    gap: 20px;
+}
+
+.panel {
+    /* Reutilizamos el efecto de vidrio */
+    background-color: rgba(0, 240, 255, 0.05);
+    backdrop-filter: blur(10px);
+    border: 2px solid rgba(0, 240, 255, 0.3);
+    border-radius: 10px;
+    padding: 20px;
+    min-height: 150px;
+}
+
+.panel h3 {
+    margin-top: 0;
+    color: #ffffff;
+    border-bottom: 1px solid rgba(0, 240, 255, 0.5);
+    padding-bottom: 5px;
+}
+
+/* Panel de Resultado Final (ocupa ambas columnas) */
+#panel-final {
+    grid-column: 1 / -1;
+    /* Ocupa desde la columna 1 hasta la última */
+    text-align: center;
+}
+
+#final-answer {
+    font-size: 2em;
+    font-weight: bold;
+    color: #f1faee;
+    /* Un color blanco-crema destacado */
+    text-shadow: 0 0 10px #ffffff;
+}
